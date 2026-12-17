@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Улей · Панель диспетчера</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+    <link rel="stylesheet" href="/panel-assets/panel.css">
+    <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+    <script defer src="/panel-assets/panel.js"></script>
+</head>
+<body>
+    <main id="login" class="login">
+        <section class="login-card" aria-labelledby="login-title">
+            <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Улей</div>
+            <h1 id="login-title" tabindex="-1">Панель диспетчера</h1>
+            <form id="login-form">
+                <label for="token">Токен диспетчера</label>
+                <input id="token" type="password" autocomplete="off" spellcheck="false" required>
+                <p id="login-error" class="error-text" role="alert" hidden></p>
+                <button id="login-button" class="button primary" type="submit">Войти</button>
+            </form>
+        </section>
+    </main>
+
+    <div id="workspace" class="workspace" hidden>
+        <aside class="sidebar">
+            <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Улей</div>
+            <nav aria-label="Разделы панели">
+                <button class="nav-button" type="button" data-view="overview" aria-current="page">Сводка</button>
+                <button class="nav-button" type="button" data-view="history">Журнал тревог</button>
+                <button class="nav-button" type="button" data-view="members">Участники</button>
+                <button class="nav-button" type="button" data-view="audit">Журнал действий</button>
+            </nav>
+            <div class="profile">
+                <span id="dispatcher-name"></span>
+                <button id="logout" class="logout" type="button">Выйти</button>
+            </div>
+        </aside>
+
+        <main class="content">
+            <header class="page-header">
+                <div>
+                    <p id="school-name" class="school-name"></p>
+                    <h1 id="page-title" tabindex="-1">Сводка</h1>
+                </div>
+                <div class="toolbar">
+                    <button id="refresh-toggle" class="button" type="button" aria-pressed="true">Автообновление</button>
+                    <button id="refresh" class="button" type="button">Обновить</button>
+                </div>
+            </header>
+            <div class="status-line">
+                <span id="connection" class="connection" data-state="live"></span>
+                <span id="last-update"></span>
+            </div>
+            <p id="request-error" class="notice failure" role="alert" hidden></p>
+            <p id="action-error" class="notice failure" role="alert" hidden></p>
+            <p id="action-result" class="notice success" role="status" hidden></p>
+
+            <section id="overview" aria-label="Сводка">
+                <div class="stats">
+                    <div class="stat"><span>Активные тревоги</span><strong id="active-count">0</strong></div>
+                    <div class="stat"><span>Готовы к подтверждению</span><strong id="ready-count">0</strong></div>
+                    <div class="stat"><span>Подтверждены</span><strong id="confirmed-count">0</strong></div>
+                </div>
+                <div class="overview-grid">
+                    <section class="surface map-surface" aria-labelledby="map-title">
+                        <header class="section-header">
+                            <div><h2 id="map-title">Карта тревог</h2><p id="map-radius"></p></div>
+                            <button id="fit-map" class="button compact" type="button">Показать всё</button>
+                        </header>
+                        <div id="map" aria-label="Карта школы и активных тревог"></div>
+                        <p id="map-error" class="map-error" role="status" hidden></p>
+                    </section>
+                    <section class="surface alert-surface" aria-labelledby="alert-title">
+                        <header class="section-header"><h2 id="alert-title">Активные тревоги</h2></header>
+                        <div id="alerts" class="alert-list"></div>
+                    </section>
+                </div>
+            </section>
+
+            <section id="history" class="surface data-surface" aria-label="Журнал тревог" hidden>
+                <p id="history-empty" class="empty" hidden></p>
+                <div class="table-scroll" id="history-table" hidden>
+                    <table aria-label="Завершённые тревоги">
+                        <thead><tr><th scope="col">Тревога</th><th scope="col">Статус</th><th scope="col">Создана</th>
+                            <th scope="col">Подтверждение</th><th scope="col">Завершена</th><th scope="col">Получатели</th></tr></thead>
+                        <tbody id="history-rows"></tbody>
+                    </table>
+                </div>
+                <div class="pagination" id="history-pages" hidden>
+                    <button id="history-prev" class="button" type="button">Назад</button>
+                    <span id="history-page"></span>
+                    <button id="history-next" class="button" type="button">Далее</button>
+                </div>
+            </section>
+
+            <section id="members" class="surface data-surface" aria-label="Участники школы" hidden>
+                <div class="filters">
+                    <label>Имя <input id="member-search" type="search" placeholder="Поиск по имени"></label>
+                    <label>Роль <select id="member-role">
+                        <option value="">Все роли</option><option value="student">Ученики</option>
+                        <option value="teacher">Учителя</option><option value="dispatcher">Диспетчеры</option>
+                    </select></label>
+                </div>
+                <p id="members-empty" class="empty" hidden></p>
+                <div class="table-scroll" id="members-table" hidden>
+                    <table aria-label="Участники школы">
+                        <thead><tr><th scope="col">Имя</th><th scope="col">Роль</th><th scope="col">Вес доверия</th><th>Устройство</th><th>Действия</th></tr></thead>
+                        <tbody id="members-rows"></tbody>
+                    </table>
+                </div>
+            </section>
+            <section id="audit" class="surface data-surface" aria-label="Журнал действий" hidden>
+                <p id="audit-empty" class="empty" hidden>Действий пока нет.</p>
+                <div class="table-scroll"><table>
+                    <thead><tr><th>Время</th><th>Кто</th><th>Действие</th><th>Участник или ID тревоги</th></tr></thead>
+                    <tbody id="audit-rows"></tbody>
+                </table></div>
+                <div class="pagination">
+                    <button class="button" id="audit-prev" disabled>Назад</button>
+                    <span id="audit-page"></span>
+                    <button class="button" id="audit-next" disabled>Далее</button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <dialog id="confirm-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-description">
+        <form method="dialog">
+            <h2 id="dialog-title"></h2>
+            <p id="dialog-description"></p>
+            <div class="dialog-actions">
+                <button class="button" value="cancel" autofocus>Отмена</button>
+                <button id="dialog-submit" class="button danger" value="apply"></button>
+            </div>
+        </form>
+    </dialog>
+    <noscript>Для работы панели включите JavaScript.</noscript>
+</body>
+</html>
